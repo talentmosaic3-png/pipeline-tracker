@@ -1,4 +1,4 @@
-import { db, tx } from './db.js';
+import { one, tx } from './db.js';
 
 /** Sample data (fictional people, example.com emails) so dashboards are populated on first run. */
 let s = 42;
@@ -30,15 +30,15 @@ const CITIES = ['Bengaluru', 'Hyderabad', 'Pune', 'Mumbai', 'Delhi', 'Chennai', 
 const INTERVIEWERS = ['Arjun Mehta', 'Kavita Rao', 'Sanjay Iyer', 'Neha Bansal', 'Meera Pillai', 'Vikram Desai', 'Tarun Bhatia'];
 const PATH = ['Screening', 'L1 Interview', 'L2 Interview', 'HR Round', 'Offer', 'Joined'];
 
-export function seedIfEmpty() {
-  if (db.prepare('SELECT COUNT(*) n FROM positions').get().n > 0) return;
-  tx(() => {
+export async function seedIfEmpty() {
+  if ((await one('SELECT COUNT(*)::int n FROM positions')).n > 0) return;
+  await tx(async (q) => {
     const posIds = [];
     for (const [req, role, bu, loc, mgr, rec, pri, openedAgo, targetIn, status] of POSITIONS) {
       const opened = ago(openedAgo);
-      const r = db.prepare('INSERT INTO positions(req_id,role,bu,location,hiring_manager,recruiter,priority,opening_date,target_date,status,closed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(req, role, bu, loc, mgr, rec, pri, dateOnly(opened), dateOnly(ahead(targetIn)), status, status === 'Closed' ? ago(20) : null, opened, ago(rnd() * 6));
-      posIds.push([Number(r.lastInsertRowid), role, status]);
+      const r = (await q('INSERT INTO positions(req_id,role,bu,location,hiring_manager,recruiter,priority,opening_date,target_date,status,closed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+        [req, role, bu, loc, mgr, rec, pri, dateOnly(opened), dateOnly(ahead(targetIn)), status, status === 'Closed' ? ago(20) : null, opened, ago(rnd() * 6)]))[0];
+      posIds.push([r.id, role, status]);
     }
     let n = 0;
     for (const [pid, role, status] of posIds) {
@@ -51,10 +51,10 @@ export function seedIfEmpty() {
         const cur = pick(COMPANIES);
         const prevs = [pick(COMPANIES), pick(COMPANIES)].filter((c) => c !== cur);
         const yrs = 2 + Math.floor(rnd() * 11);
-        const r = db.prepare('INSERT INTO candidates(position_id,name,email,phone,current_company,previous_companies,total_experience,relevant_experience,education,location,linkedin,extraction_mode,stage,prev_stage,stage_changed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-          .run(pid, name, `${first}.${last}${n}@example.com`.toLowerCase(), `+91 9${String(100000000 + Math.floor(rnd() * 899999999)).slice(0, 9)}`, cur, [...new Set(prevs)].join(', '), `${yrs} years`, `${Math.max(1, yrs - 2)} years`, pick(EDU), pick(CITIES), `linkedin.com/in/${first}-${last}-${n}`.toLowerCase(), 'sample', 'Screening', '', created, created, created);
-        const cid = Number(r.lastInsertRowid);
-        db.prepare('INSERT INTO stage_history(candidate_id,from_stage,to_stage,changed_at) VALUES(?,?,?,?)').run(cid, null, 'Screening', created);
+        const r = (await q('INSERT INTO candidates(position_id,name,email,phone,current_company,previous_companies,total_experience,relevant_experience,education,location,linkedin,extraction_mode,stage,prev_stage,stage_changed_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+          [pid, name, `${first}.${last}${n}@example.com`.toLowerCase(), `+91 9${String(100000000 + Math.floor(rnd() * 899999999)).slice(0, 9)}`, cur, [...new Set(prevs)].join(', '), `${yrs} years`, `${Math.max(1, yrs - 2)} years`, pick(EDU), pick(CITIES), `linkedin.com/in/${first}-${last}-${n}`.toLowerCase(), 'sample', 'Screening', '', created, created, created]))[0];
+        const cid = r.id;
+        await q('INSERT INTO stage_history(candidate_id,from_stage,to_stage,changed_at) VALUES(?,?,?,?)', [cid, null, 'Screening', created]);
         // walk through the pipeline to the target stage with realistic timing
         const route = ['Rejected', 'On Hold', 'Withdrawn'].includes(target) ? [...PATH.slice(0, 1 + Math.floor(rnd() * 3)), target] : PATH.slice(0, PATH.indexOf(target) + 1);
         let from = 'Screening', t = new Date(created).getTime();
@@ -63,28 +63,28 @@ export function seedIfEmpty() {
         for (let i = 1; i < route.length; i++) {
           t += step * (0.6 + rnd() * 0.5);
           const at = new Date(Math.min(t, Date.now() - 3600000)).toISOString();
-          db.prepare('INSERT INTO stage_history(candidate_id,from_stage,to_stage,changed_at) VALUES(?,?,?,?)').run(cid, from, route[i], at);
-          db.prepare('UPDATE candidates SET prev_stage=?, stage=?, stage_changed_at=?, updated_at=? WHERE id=?').run(from, route[i], at, at, cid);
+          await q('INSERT INTO stage_history(candidate_id,from_stage,to_stage,changed_at) VALUES(?,?,?,?)', [cid, from, route[i], at]);
+          await q('UPDATE candidates SET prev_stage=?, stage=?, stage_changed_at=?, updated_at=? WHERE id=?', [from, route[i], at, at, cid]);
           from = route[i];
         }
         if (from === 'Screening') { // fresh applicants: mostly recent, a few ageing
           const recent = rnd() < 0.7 ? rnd() * 2.5 : 4 + rnd() * 4;
           const created2 = ago(recent + 0.5);
-          db.prepare('UPDATE candidates SET stage_changed_at=?, created_at=?, updated_at=? WHERE id=?').run(created2, created2, created2, cid);
-          db.prepare('UPDATE stage_history SET changed_at=? WHERE candidate_id=?').run(created2, cid);
+          await q('UPDATE candidates SET stage_changed_at=?, created_at=?, updated_at=? WHERE id=?', [created2, created2, created2, cid]);
+          await q('UPDATE stage_history SET changed_at=? WHERE candidate_id=?', [created2, cid]);
         }
         // interviews
         const rounds = { 'L1 Interview': ['L1 Interview'], 'L2 Interview': ['L1 Interview', 'L2 Interview'], 'HR Round': ['L1 Interview', 'L2 Interview', 'HR Round'], 'Offer': ['L1 Interview', 'L2 Interview', 'HR Round'], 'Joined': ['L1 Interview', 'L2 Interview', 'HR Round'] }[from] || [];
-        rounds.forEach((rd, idx) => {
+        for (const [idx, rd] of rounds.entries()) {
           const isCurrent = idx === rounds.length - 1 && ['L1 Interview', 'L2 Interview', 'HR Round'].includes(from);
           let when;
           if (!isCurrent) when = ago(4 + (rounds.length - idx) * 2, rnd() * 5);
           else when = rnd() < 0.4 ? ahead(rnd() * 3, rnd() * 10) : ago(rnd() * 4, rnd() * 20);
           const past = new Date(when) < new Date();
           const fb = past && (!isCurrent || rnd() < 0.4) ? 'Received' : 'Pending';
-          db.prepare('INSERT INTO interviews(candidate_id,round,scheduled_at,interviewer,interviewer_email,mode,status,feedback_status,feedback_text,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-            .run(cid, rd, when, pick(INTERVIEWERS), '', pick(['Video', 'Video', 'On-site']), 'Scheduled', fb, fb === 'Received' ? 'Positive feedback. Recommended to proceed.' : '', created);
-        });
+          await q('INSERT INTO interviews(candidate_id,round,scheduled_at,interviewer,interviewer_email,mode,status,feedback_status,feedback_text,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+            [cid, rd, when, pick(INTERVIEWERS), '', pick(['Video', 'Video', 'On-site']), 'Scheduled', fb, fb === 'Received' ? 'Positive feedback. Recommended to proceed.' : '', created]);
+        }
       }
     }
   });

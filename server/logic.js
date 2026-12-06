@@ -1,4 +1,4 @@
-import { db, getSettings, TERMINAL, STAGES } from './db.js';
+import { query, getSettings, TERMINAL, STAGES } from './db.js';
 
 const DAY = 86400000;
 export const daysBetween = (a, b = new Date()) => Math.floor((new Date(b) - new Date(a)) / DAY);
@@ -6,12 +6,12 @@ const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); retur
 
 export const STAGE_WEIGHT = { 'Screening': 15, 'L1 Interview': 35, 'L2 Interview': 55, 'HR Round': 75, 'Offer': 90, 'Joined': 100 };
 
-export function loadEnriched() {
-  const settings = getSettings();
+export async function loadEnriched() {
+  const settings = await getSettings();
   const now = new Date();
-  const positions = db.prepare('SELECT * FROM positions ORDER BY id').all();
-  const cands = db.prepare('SELECT * FROM candidates ORDER BY id').all();
-  const interviews = db.prepare('SELECT * FROM interviews ORDER BY scheduled_at').all();
+  const positions = await query('SELECT * FROM positions ORDER BY id');
+  const cands = await query('SELECT * FROM candidates ORDER BY id');
+  const interviews = await query('SELECT * FROM interviews ORDER BY scheduled_at');
   const posById = new Map(positions.map((p) => [p.id, p]));
   const intsByCand = new Map();
   for (const i of interviews) {
@@ -100,7 +100,8 @@ function pendingActions(c, p, ints, stuck, stageAge, tat) {
   return out;
 }
 
-export function buildNotifications(data = loadEnriched()) {
+export async function buildNotifications(data) {
+  data = data || await loadEnriched();
   const out = [];
   for (const i of data.interviews) {
     const c = data.candidates.find((x) => x.id === i.candidate_id);
@@ -126,8 +127,8 @@ const last10 = (s) => digits(s).slice(-10);
 const li = (s) => String(s || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
 const nameKey = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 
-export function findDuplicates(profile, excludeId = null) {
-  const rows = db.prepare('SELECT c.*, p.req_id, p.role FROM candidates c JOIN positions p ON p.id=c.position_id').all();
+export async function findDuplicates(profile, excludeId = null) {
+  const rows = await query('SELECT c.*, p.req_id, p.role FROM candidates c JOIN positions p ON p.id=c.position_id');
   const hits = [];
   for (const r of rows) {
     if (excludeId && r.id === excludeId) continue;

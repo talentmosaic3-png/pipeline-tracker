@@ -95,7 +95,7 @@ export default function Upload() {
     <div style={{ height: 18 }} />
     <div className={`drop ${over ? 'over' : ''}`} style={!position ? { opacity: .55 } : null} onClick={() => position ? input.current.click() : toast('Select a position first', true)}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files); }}>
-      <span className="ico"><Icon n="upload" /></span><h3>Drop resumes here</h3><div className="muted">or click to browse · PDF, DOC, DOCX · multiple files · up to 15 MB each</div>
+      <span className="ico"><Icon n="upload" /></span><h3>Drop resumes here</h3><div className="muted">or click to browse · PDF, DOC, DOCX · multiple files · up to {meta.maxUploadMb} MB each</div>
       <input ref={input} type="file" multiple hidden accept=".pdf,.doc,.docx" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
     </div>
 

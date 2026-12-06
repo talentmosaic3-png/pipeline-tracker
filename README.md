@@ -6,7 +6,18 @@ No login by design (MVP). Opens straight on the dashboard.
 
 ## Run
 
-Requires Node.js 22.5+ (uses the built-in `node:sqlite`).
+Requires Node.js 20+. Without any configuration it uses an embedded local Postgres (PGlite, in `./data`) and local disk for resumes — fine for development. In production it uses **Supabase** (Postgres + Storage).
+
+## Deploy: Supabase + Vercel
+
+1. **Supabase** → create a project. Copy:
+   - *Project Settings → Database → Connection string → Transaction pooler* → `DATABASE_URL`
+   - *Project Settings → API* → `SUPABASE_URL` and the **service_role** key → `SUPABASE_SERVICE_ROLE_KEY` (server-side only, never expose it in the browser)
+   Tables and the private `resumes` bucket are created automatically on first request.
+2. **Vercel** → import this GitHub repo (framework preset: *Other*; `vercel.json` handles build + API routing). Add the env vars above, plus `ANTHROPIC_API_KEY` for AI. Deploy.
+3. Open the URL. Set `SEED_SAMPLE_DATA=false` if you don't want the fictional sample data.
+
+Vercel limits request bodies to ~4.5 MB, so resumes are capped at 4 MB there (15 MB elsewhere); files are processed one per request.
 
 ```bash
 npm run setup      # installs server + client deps and builds the UI

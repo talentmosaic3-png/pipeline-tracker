@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
-import { db, STAGES, TERMINAL, nowIso } from './db.js';
+import { query, one, STAGES, TERMINAL, nowIso } from './db.js';
 import { loadEnriched } from './logic.js';
 import { askText, aiAvailable } from './ai.js';
 
@@ -45,9 +45,9 @@ function furthest(cs) {
   return cs.length ? 'On Hold / Closed out' : '—';
 }
 
-export function buildReport(type, q) {
+export async function buildReport(type, q) {
   const def = REPORTS[type]; if (!def) return null;
-  const rows = def.build(applyFilters(loadEnriched(), q));
+  const rows = def.build(applyFilters(await loadEnriched(), q));
   return { type, title: def.title, columns: rows.length ? Object.keys(rows[0]) : [], rows };
 }
 
@@ -74,14 +74,14 @@ export function weekWindow(endStr) {
   return { start, end };
 }
 
-export function weeklyMetrics(bu, { start, end }) {
-  const data = loadEnriched();
+export async function weeklyMetrics(bu, { start, end }) {
+  const data = await loadEnriched();
   const ps = data.positions.filter((p) => p.bu === bu);
   const ids = new Set(ps.map((p) => p.id));
   const cs = data.candidates.filter((c) => ids.has(c.position_id));
   const cids = new Set(cs.map((c) => c.id));
   const s = start.toISOString(); const e = end.toISOString();
-  const hist = db.prepare('SELECT * FROM stage_history WHERE changed_at BETWEEN ? AND ?').all(s, e).filter((h) => cids.has(h.candidate_id));
+  const hist = (await query('SELECT * FROM stage_history WHERE changed_at BETWEEN ? AND ?', [s, e])).filter((h) => cids.has(h.candidate_id));
   const inWeek = (d) => d && d >= s && d <= e;
   const ints = data.interviews.filter((i) => cids.has(i.candidate_id) && inWeek(i.scheduled_at) && i.completed);
   const pending = cs.flatMap((c) => c.pending_actions.map((a) => ({ ...a, candidate: c.name, role: c.role })));
@@ -121,7 +121,7 @@ function ruleSummary(m) {
 
 export async function generateWeekly(bu, endStr) {
   const win = weekWindow(endStr);
-  const m = weeklyMetrics(bu, win);
+  const m = await weeklyMetrics(bu, win);
   let summary; let mode;
   if (aiAvailable()) {
     try {
@@ -132,12 +132,12 @@ export async function generateWeekly(bu, endStr) {
       mode = 'ai';
     } catch { summary = ruleSummary(m); mode = 'rule-based'; }
   } else { summary = ruleSummary(m); mode = 'rule-based'; }
-  const r = db.prepare('INSERT INTO weekly_reports(bu,week_start,week_end,generated_at,metrics,summary,summary_mode) VALUES(?,?,?,?,?,?,?)').run(bu, m.week_start, m.week_end, nowIso(), JSON.stringify(m), summary, mode);
-  return getWeekly(Number(r.lastInsertRowid));
+  const r = await one('INSERT INTO weekly_reports(bu,week_start,week_end,generated_at,metrics,summary,summary_mode) VALUES(?,?,?,?,?,?,?) RETURNING id', [bu, m.week_start, m.week_end, nowIso(), JSON.stringify(m), summary, mode]);
+  return getWeekly(r.id);
 }
 
-export function getWeekly(id) {
-  const r = db.prepare('SELECT * FROM weekly_reports WHERE id=?').get(id);
+export async function getWeekly(id) {
+  const r = await one('SELECT * FROM weekly_reports WHERE id=?', [id]);
   return r ? { ...r, metrics: JSON.parse(r.metrics) } : null;
 }
 
@@ -162,7 +162,7 @@ export function weeklyPdf(reports) {
 
 /* ---------------- AI hiring insights ---------------- */
 export async function buildInsights(q) {
-  const d = applyFilters(loadEnriched(), q);
+  const d = applyFilters(await loadEnriched(), q);
   const facts = {
     open_positions: d.positions.filter((p) => p.status === 'Open').length,
     active_candidates: d.candidates.filter((c) => c.active).length,

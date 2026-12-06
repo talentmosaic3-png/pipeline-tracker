@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import mammoth from 'mammoth';
 import WordExtractor from 'word-extractor';
@@ -12,11 +11,10 @@ export class ExtractError extends Error {
 }
 
 /** Read raw text from a PDF / DOC / DOCX file. */
-export async function readResumeText(filePath, originalName) {
-  const ext = path.extname(originalName || filePath).toLowerCase();
+export async function readResumeText(buf, originalName) {
+  const ext = path.extname(originalName || '').toLowerCase();
   if (!SUPPORTED.includes(ext)) throw new ExtractError(`Unsupported file type "${ext || 'unknown'}". Use PDF, DOC or DOCX.`, 'UNSUPPORTED');
-  const buf = fs.readFileSync(filePath);
-  if (!buf.length) throw new ExtractError('The file is empty.', 'EMPTY');
+  if (!buf?.length) throw new ExtractError('The file is empty.', 'EMPTY');
   let text = '';
   try {
     if (ext === '.pdf') {
@@ -26,7 +24,7 @@ export async function readResumeText(filePath, originalName) {
     } else if (ext === '.docx') {
       text = (await mammoth.extractRawText({ buffer: buf })).value;
     } else {
-      const doc = await new WordExtractor().extract(filePath);
+      const doc = await new WordExtractor().extract(buf);
       text = doc.getBody();
     }
   } catch (e) {
