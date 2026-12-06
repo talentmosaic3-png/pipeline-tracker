@@ -105,7 +105,7 @@ function validate(ai, text) {
  */
 export async function extractCandidate(text, { roleHint = '' } = {}) {
   const fallback = heuristicExtract(text);
-  if (!aiAvailable()) return { profile: fallback, mode: 'heuristic', notice: 'AI not configured (no ANTHROPIC_API_KEY). Basic rule-based fallback used — review carefully.' };
+  if (!aiAvailable()) return { profile: fallback, mode: 'heuristic', notice: 'AI not configured (no OPENROUTER_API_KEY / ANTHROPIC_API_KEY). Basic rule-based fallback used — review carefully.' };
   try {
     const user = `${roleHint ? `Job role being hired for: ${roleHint}\n\n` : ''}RESUME TEXT:\n"""\n${text.slice(0, 24000)}\n"""`;
     const ai = await askJson({ system: SYSTEM, user, maxTokens: 1200 });

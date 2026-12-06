@@ -14,7 +14,7 @@ Requires Node.js 20+. Without any configuration it uses an embedded local Postgr
    - *Project Settings → Database → Connection string → Transaction pooler* → `DATABASE_URL`
    - *Project Settings → API* → `SUPABASE_URL` and the **service_role** key → `SUPABASE_SERVICE_ROLE_KEY` (server-side only, never expose it in the browser)
    Tables and the private `resumes` bucket are created automatically on first request.
-2. **Vercel** → import this GitHub repo (framework preset: *Other*; `vercel.json` handles build + API routing). Add the env vars above, plus `ANTHROPIC_API_KEY` for AI. Deploy.
+2. **Vercel** → import this GitHub repo (framework preset: *Other*; `vercel.json` handles build + API routing). Add the env vars above, plus `OPENROUTER_API_KEY` for AI. Deploy.
 3. Open the URL. Set `SEED_SAMPLE_DATA=false` if you don't want the fictional sample data.
 
 Vercel limits request bodies to ~4.5 MB, so resumes are capped at 4 MB there (15 MB elsewhere); files are processed one per request.
@@ -31,8 +31,8 @@ On first start the database (`data/tracker.db`) is seeded with fictional sample 
 
 ## AI & fallback mode
 
-- With `ANTHROPIC_API_KEY` set: resumes are parsed by Claude (`ANTHROPIC_MODEL`, default `claude-sonnet-5-5`), weekly summaries and dashboard insights are AI-written, and email drafts can be polished with AI.
-- Without a key the app runs in a **clearly labelled demo/fallback mode**: a rule-based extractor fills only what it can verify in the text (email, phone, LinkedIn, name, education, …), and summaries/insights are rule-based. Nothing is ever shown as AI output when it isn't.
+- With `OPENROUTER_API_KEY` set: resumes are parsed by Gemini via OpenRouter (`OPENROUTER_MODEL`, default `google/gemini-3.8-flash`). Alternatively set `ANTHROPIC_API_KEY` to use Claude (OpenRouter wins if both are set). Weekly summaries and dashboard insights are AI-written, and email drafts can be polished with AI.
+- Without any AI key the app runs in a **clearly labelled demo/fallback mode**: a rule-based extractor fills only what it can verify in the text (email, phone, LinkedIn, name, education, …), and summaries/insights are rule-based. Nothing is ever shown as AI output when it isn't.
 - Extracted contact details from AI are checked against the resume text; anything not literally present is dropped. Missing fields stay blank.
 
 ## What's included

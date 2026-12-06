@@ -53,7 +53,7 @@ export default function App() {
         <div className="brand"><i />Pipeline</div>
         <nav className="nav">{NAV.map(([to, label, ic]) => <NavLink key={to} to={to} end={to === '/'}><Icon n={ic} />{label}</NavLink>)}</nav>
         <div className="spacer" />
-        <div className="aipill"><b><span className={`dot ${meta.ai.available ? 'ok' : 'warn'}`} />{meta.ai.available ? 'AI enabled' : 'Demo / fallback mode'}</b>{meta.ai.available ? `Model: ${meta.ai.model}` : 'No ANTHROPIC_API_KEY set. Resume parsing uses a basic rule-based fallback and summaries are rule-based.'}</div>
+        <div className="aipill"><b><span className={`dot ${meta.ai.available ? 'ok' : 'warn'}`} />{meta.ai.available ? 'AI enabled' : 'Demo / fallback mode'}</b>{meta.ai.available ? `Model: ${meta.ai.model}` : 'No AI key set. Resume parsing uses a basic rule-based fallback and summaries are rule-based.'}</div>
       </aside>
       <div>
         <div className="mobilebar"><button className="btn" style={{ padding: 8 }} onClick={() => setMenu(!menu)}><Icon n="menu" /></button><span className="brand" style={{ padding: 0 }}><i />Pipeline</span><Bell /></div>

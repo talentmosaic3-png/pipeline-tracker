@@ -83,7 +83,7 @@ export default function Upload() {
   return <>
     <Topbar eyebrow="Core workflow" title="Upload resumes"><Link to="/positions" className="btn">Manage positions</Link></Topbar>
     <div className="steps">{['Select position', 'Upload & AI extraction', 'Review & set status'].map((s, i) => <div key={s} className={step === i + 1 ? 'on' : step > i + 1 ? 'done' : ''}><b>{step > i + 1 ? '✓' : i + 1}</b>{s}</div>)}</div>
-    {!meta.ai.available && <div className="banner warn">⚠ <span><b>Demo / fallback mode:</b> no <code>ANTHROPIC_API_KEY</code> configured, so a basic rule-based extractor is used instead of AI. It only fills fields it can verify in the text (email, phone, LinkedIn, name, education…). Please review every row.</span></div>}
+    {!meta.ai.available && <div className="banner warn">⚠ <span><b>Demo / fallback mode:</b> no AI key (<code>OPENROUTER_API_KEY</code>) configured, so a basic rule-based extractor is used instead of AI. It only fills fields it can verify in the text (email, phone, LinkedIn, name, education…). Please review every row.</span></div>}
 
     <Card title="1 · Position" className="" action={<button className="btn sm" onClick={() => setNewPos(true)}>+ New position</button>}>
       <div className="grid2"><Field label="All candidates in this batch will be mapped to">

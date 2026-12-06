@@ -252,7 +252,7 @@ app.put('/api/emails/:id', async (req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/emails/:id/refine', async (req, res) => {
-  if (!aiAvailable()) return bad(res, 'AI is not configured (set ANTHROPIC_API_KEY).', 503);
+  if (!aiAvailable()) return bad(res, 'AI is not configured (set OPENROUTER_API_KEY).', 503);
   const e = await one('SELECT * FROM email_drafts WHERE id=?', [num(req.params.id)]);
   if (!e) return bad(res, 'Draft not found', 404);
   const body = await askText({ system: 'Polish this recruiting email draft: warm, professional, concise. Keep all facts unchanged, do not add new commitments, dates or numbers. Return only the email body.', user: e.body, maxTokens: 600 });
