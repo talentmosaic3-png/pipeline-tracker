@@ -1,7 +1,6 @@
 import path from 'node:path';
 import mammoth from 'mammoth';
 import WordExtractor from 'word-extractor';
-import { PDFParse } from 'pdf-parse';
 import { askJson, aiAvailable } from './ai.js';
 
 export const SUPPORTED = ['.pdf', '.doc', '.docx'];
@@ -19,8 +18,10 @@ export async function readResumeText(buf, originalName) {
   try {
     if (ext === '.pdf') {
       if (buf.slice(0, 5).toString() !== '%PDF-') throw new ExtractError('File is not a valid PDF.', 'CORRUPT');
-      const parser = new PDFParse({ data: new Uint8Array(buf) });
-      try { text = (await parser.getText()).text; } finally { await parser.destroy().catch(() => {}); }
+      // unpdf: serverless build of pdf.js (no canvas / DOM dependencies)
+      const { extractText, getDocumentProxy } = await import('unpdf');
+      const pdf = await getDocumentProxy(new Uint8Array(buf));
+      text = (await extractText(pdf, { mergePages: true })).text;
     } else if (ext === '.docx') {
       text = (await mammoth.extractRawText({ buffer: buf })).value;
     } else {
